@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Advanced Image Gallery with Fullscreen, Slideshow & Upload</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f0f0;
+      margin: 0;
+      padding: 20px;
+      text-align: center;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+      color: #333;
+    }
+
+    /* Category filter buttons */
+    .filter-buttons {
+      margin-bottom: 20px;
+    }
+
+    .filter-buttons button {
+      background: #4caf50;
+      border: none;
+      color: white;
+      padding: 10px 18px;
+      margin: 0 5px 10px 5px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background-color 0.3s ease;
+    }
+
+    .filter-buttons button:hover,
+    .filter-buttons button.active {
+      background: #388e3c;
+      outline: none;
+    }
+
+    /* Upload button */
+    #upload-label {
+      display: inline-block;
+      background: #2196f3;
+      color: white;
+      padding: 10px 18px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: 600;
+      margin-bottom: 20px;
+      transition: background-color 0.3s ease;
+    }
+    #upload-label:hover {
+      background: #1769aa;
+    }
+    #upload-input {
+      display: none;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 20px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .gallery-item {
+      cursor: pointer;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      background: white;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.3s ease;
+    }
+
+    .gallery-item:hover {
+      transform: scale(1.05);
+      box-shadow: 0 6px 15px rgba(0,0,0,0.3);
+    }
+
+    .gallery-item img {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .caption {
+      padding: 8px 10px;
+      font-weight: 600;
+      color: #333;
+      background: #e8f5e9;
+      user-select: none;
+      text-align: center;
+      font-size: 0.95rem;
+    }
+
+    /* Modal styles */
+    .modal {
+      display: none; /* Hidden by default */
+      position: fixed;
+      z-index: 1000;
+      padding-top: 60px;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      overflow: auto;
+      background-color: rgba(0,0,0,0.9);
+    }
+
+    .modal-content {
+      margin: auto;
+      display: block;
+      max-width: 80%;
+      max-height: 80vh;
+      border-radius: 10px;
+      box-shadow: 0 0 20px #fff;
+    }
+
+    .modal-caption {
+      margin: 15px auto;
+      text-align: center;
+      color: #ccc;
+      font-size: 1.1rem;
+      max-width: 80%;
+      user-select: none;
+    }
+
+    .close {
+      position: absolute;
+      top: 25px;
+      right: 35px;
+      color: #fff;
+      font-size: 40px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: color 0.3s ease;
+      user-select: none;
+    }
+
+    .close:hover {
+      color: #bbb;
+    }
+
+    .prev, .next, .fullscreen, .slideshow-toggle {
+      cursor: pointer;
+      position: fixed;
+      top: 50%;
+      width: auto;
+      padding: 16px;
+      margin-top: -50px;
+      color: white;
+      font-weight: bold;
+      font-size: 40px;
+      user-select: none;
+      border-radius: 0 3px 3px 0;
+      background-color: rgba(0,0,0,0.3);
+      transition: background-color 0.3s ease;
+      z-index: 1100;
+    }
+
+    .next {
+      right: 20px;
+      border-radius: 3px 0 0 3px;
+    }
+
+    .prev {
+      left: 20px;
+    }
+
+    .fullscreen {
+      top: 20px;
+      right: 80px;
+      border-radius: 5px;
+      font-size: 28px;
+      padding: 10px 14px;
+      margin-top: 0;
+    }
+
+    .slideshow-toggle {
+      top: 20px;
+      right: 140px;
+      border-radius: 5px;
+      font-size: 28px;
+      padding: 10px 14px;
+      margin-top: 0;
+    }
+
+    .prev:hover, .next:hover, .fullscreen:hover, .slideshow-toggle:hover {
+      background-color: rgba(0,0,0,0.6);
+    }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .modal-content {
+        max-width: 95%;
+        max-height: 60vh;
+      }
+      .prev, .next, .fullscreen, .slideshow-toggle {
+        font-size: 30px;
+        padding: 12px;
+      }
+      .close {
+        font-size: 30px;
+        top: 15px;
+        right: 20px;
+      }
+      .fullscreen {
+        right: 70px;
+      }
+      .slideshow-toggle {
+        right: 120px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Image Gallery</h1>
+
+  <div class="filter-buttons" role="group" aria-label="Filter images by category">
+    <button class="filter-btn active" data-filter="all">All</button>
+    <button class="filter-btn" data-filter="nature">Nature</button>
+    <button class="filter-btn" data-filter="city">City</button>
+    <button class="filter-btn" data-filter="mountains">Mountains</button>
+   
+  </div>
+
+  <label id="upload-label" for="upload-input" tabindex="0" role="button" aria-label="Upload new images">Upload Images</label>
+  <input type="file" id="upload-input" accept="image/*" multiple aria-hidden="true" />
+
+  <div class="gallery" aria-live="polite" tabindex="0">
+    <!-- Gallery items inserted by JS -->
+  </div>
+
+  <!-- Modal -->
+  <div id="modal" class="modal" aria-hidden="true" role="dialog" aria-label="Image preview" tabindex="-1">
+    <span class="close" role="button" aria-label="Close">&times;</span>
+    <img class="modal-content" id="modal-img" alt="Large preview" />
+    <div class="modal-caption" id="modal-caption"></div>
+    <a class="prev" role="button" aria-label="Previous image">&#10094;</a>
+    <a class="next" role="button" aria-label="Next image">&#10095;</a>
+    <button class="fullscreen" title="Toggle Fullscreen" aria-label="Toggle fullscreen">&#x26F6;</button>
+    <button class="slideshow-toggle" title="Play/Pause Slideshow" aria-label="Play or pause slideshow">&#9658;</button>
+  </div>
+
+  <script>
+    const galleryData = [
+      {
+        src: "https://picsum.photos/id/1015/600/400",
+        thumb: "https://picsum.photos/id/1015/300/200",
+        alt: "Mountain Landscape",
+        category: "mountains"
+      },
+      {
+        src: "https://picsum.photos/id/1016/600/400",
+        thumb: "https://picsum.photos/id/1016/300/200",
+        alt: "Forest Path",
+        category: "nature"
+      },
+      {
+        src: "https://picsum.photos/id/1018/600/400",
+        thumb: "https://picsum.photos/id/1018/300/200",
+        alt: "River View",
+        category: "nature"
+      },
+      {
+        src: "https://picsum.photos/id/1020/600/400",
+        thumb: "https://picsum.photos/id/1020/300/200",
+        alt: "Sunset Beach",
+        category: "nature"
+      },
+      {
+        src: "https://picsum.photos/id/1024/600/400",
+        thumb: "https://picsum.photos/id/1024/300/200",
+        alt: "City Skyline",
+        category: "city"
+      },
+      {
+        src: "https://picsum.photos/id/1031/600/400",
+        thumb: "https://picsum.photos/id/1031/300/200",
+        alt: "City Street",
+        category: "city"
+      },
+      {
+        src: "https://picsum.photos/id/1035/600/400",
+        thumb: "https://picsum.photos/id/1035/300/200",
+        alt: "Green Hills",
+        category: "nature"
+      }
+    ];
+
+    const gallery = document.querySelector('.gallery');
+    const filterButtons = document.querySelectorAll('.filter-btn');
+    const modal = document.getElementById('modal');
+    const modalImg = document.getElementById('modal-img');
+    const modalCaption = document.getElementById('modal-caption');
+    const closeBtn = document.querySelector('.close');
+    const prevBtn = document.querySelector('.prev');
+    const nextBtn = document.querySelector('.next');
+    const fullscreenBtn = document.querySelector('.fullscreen');
+    const slideshowToggleBtn = document.querySelector('.slideshow-toggle');
+    const uploadInput = document.getElementById('upload-input');
+    const uploadLabel = document.getElementById('upload-label');
+
+    let currentIndex = 0;
+    let filteredData = [...galleryData];
+    let slideshowInterval = null;
+    let isSlideshowPlaying = false;
+
+    // Render gallery items
+    function renderGallery(items) {
+      gallery.innerHTML = '';
+      items.forEach((item, index) => {
+        const div = document.createElement('div');
+        div.classList.add('gallery-item');
+        div.setAttribute('tabindex', '0');
+        div.setAttribute('role', 'button');
+        div.setAttribute('aria-label', `View image: ${item.alt}`);
+        div.dataset.index = index;
+
+        const img = document.createElement('img');
+        img.dataset.src = item.thumb; // lazy loading
+        img.alt = item.alt;
+        img.loading = "lazy";
+
+        const caption = document.createElement('div');
+        caption.className = 'caption';
+        caption.textContent = item.alt;
+
+        div.appendChild(img);
+        div.appendChild(caption);
+        gallery.appendChild(div);
+
+        // Click and keyboard event to open modal
+        div.addEventListener('click', () => openModal(index));
+        div.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openModal(index);
+          }
+        });
+      });
+
+      lazyLoadImages();
+    }
+
+    // Lazy load images
+    function lazyLoadImages() {
+      const imgs = document.querySelectorAll('img[data-src]');
+      const config = {
+        rootMargin: '50px 0px',
+        threshold: 0.01
+      };
+
+      let observer = new IntersectionObserver((entries, self) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            const img = entry.target;
+            img.src = img.dataset.src;
+            img.removeAttribute('data-src');
+            self.unobserve(img);
+          }
+        });
+      }, config);
+
+      imgs.forEach(img => {
+        observer.observe(img);
+      });
+    }
+
+    // Filter gallery by category
+    filterButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const filter = btn.dataset.filter;
+        if (filter === 'all') {
+          filteredData = [...galleryData];
+        } else {
+          filteredData = galleryData.filter(item => item.category === filter);
+        }
+        renderGallery(filteredData);
+      });
+    });
+
+    // Modal functions
+    function openModal(index) {
+      currentIndex = index;
+      modal.style.display = 'block';
+      modal.setAttribute('aria-hidden', 'false');
+      updateModalImage();
+      document.body.style.overflow = 'hidden'; // prevent background scroll
+      modal.focus();
+    }
+
+    function updateModalImage() {
+      const item = filteredData[currentIndex];
+      modalImg.src = item.src;
+      modalImg.alt = item.alt;
+      modalCaption.textContent = item.alt;
+    }
+
+    function closeModal() {
+      modal.style.display = 'none';
+      modal.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      stopSlideshow();
+    }
+
+    function showNext() {
+      currentIndex = (currentIndex + 1) % filteredData.length;
+      updateModalImage();
+    }
+
+    function showPrev() {
+      currentIndex = (currentIndex - 1 + filteredData.length) % filteredData.length;
+      updateModalImage();
+    }
+
+    // Fullscreen toggle
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        modal.requestFullscreen().catch(err => {
+          alert(`Error attempting to enable fullscreen: ${err.message}`);
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    // Slideshow controls
+    function startSlideshow() {
+      if (slideshowInterval) return;
+      slideshowInterval = setInterval(() => {
+        showNext();
+      }, 3000);
+      isSlideshowPlaying = true;
+      slideshowToggleBtn.innerHTML = '&#10073;&#10073;'; // Pause icon
+      slideshowToggleBtn.title = "Pause Slideshow";
+      slideshowToggleBtn.setAttribute('aria-label', 'Pause slideshow');
+    }
+
+    function stopSlideshow() {
+      clearInterval(slideshowInterval);
+      slideshowInterval = null;
+      isSlideshowPlaying = false;
+      slideshowToggleBtn.innerHTML = '&#9658;'; // Play icon
+      slideshowToggleBtn.title = "Play Slideshow";
+      slideshowToggleBtn.setAttribute('aria-label', 'Play slideshow');
+    }
+
+    function toggleSlideshow() {
+      if (isSlideshowPlaying) {
+        stopSlideshow();
+      } else {
+        startSlideshow();
+      }
+    }
+
+    // Upload images
+    uploadInput.addEventListener('change', e => {
+      const files = Array.from(e.target.files);
+      files.forEach(file => {
+        if (!file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = function(event) {
+          const newImage = {
+            src: event.target.result,
+            thumb: event.target.result,
+            alt: file.name,
+            category: 'uploaded'
+          };
+          galleryData.push(newImage);
+          filteredData.push(newImage);
+          renderGallery(filteredData);
+        };
+        reader.readAsDataURL(file);
+      });
+      // Reset input so same file can be uploaded again if needed
+      uploadInput.value = '';
+    });
+
+    // Event listeners for modal controls
+    closeBtn.addEventListener('click', closeModal);
+    nextBtn.addEventListener('click', () => {
+      showNext();
+      if (isSlideshowPlaying) stopSlideshow();
+    });
+    prevBtn.addEventListener('click', () => {
+      showPrev();
+      if (isSlideshowPlaying) stopSlideshow();
+    });
+    fullscreenBtn.addEventListener('click', toggleFullscreen);
+    slideshowToggleBtn.addEventListener('click', toggleSlideshow);
+
+    // Close modal on outside click
+    window.addEventListener('click', e => {
+      if (e.target === modal) {
+        closeModal();
+      }
+    });
+
+    // Keyboard navigation for modal
+    window.addEventListener('keydown', e => {
+      if (modal.style.display === 'block') {
+        if (e.key === 'ArrowRight') {
+          showNext();
+          if (isSlideshowPlaying) stopSlideshow();
+        } else if (e.key === 'ArrowLeft') {
+          showPrev();
+          if (isSlideshowPlaying) stopSlideshow();
+        } else if (e.key === 'Escape') {
+          closeModal();
+        }
+      }
+    });
+
+    // Initial render
+    renderGallery(galleryData);
+  </script>
+</body>
+</html>
